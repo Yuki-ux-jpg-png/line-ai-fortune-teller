@@ -21,9 +21,10 @@ async function identityFor(aud) {
 }
 let failures = 0;
 for (const [market, origin] of Object.entries(services)) {
+  let stage = "health";
 try {
   if (market !== "jp") {
-    const health = await fetch(origin+"/health", {signal:AbortSignal.timeout(20000),redirect:"error"});
+    const health = await fetch(origin+"/health", {signal:AbortSignal.timeout(60000),redirect:"error"});
     if (!health.ok) throw new Error("HEALTH_UNAVAILABLE");
     const state = await health.json();
     if (state.webReady !== true) {
@@ -31,8 +32,10 @@ try {
       continue;
     }
   }
+  stage = "identity";
   const audience = origin+"/web/operations";
   const [value, mailValue] = await Promise.all([identityFor(audience),identityFor(mailAudience)]);
+  stage = "operations";
   const r = await fetch(audience+(process.env.GITHUB_EVENT_NAME === "workflow_dispatch" ? "?preflight=1" : ""), {
     method:"POST",
     headers:{Authorization:`Bearer ${value}`,"x-email-delivery-authorization":`Bearer ${mailValue}`},
@@ -45,8 +48,8 @@ try {
   console.log("Web operations completed",market,counts);
   if (process.env.GITHUB_STEP_SUMMARY) await appendFile(process.env.GITHUB_STEP_SUMMARY,
     `## 相談運営レポート (${market})\n\n${Object.entries(counts).map(([k,v])=>`- ${k}: ${v}`).join("\n")}\n`);
-} catch {
-  console.error("Web operations failed. Check service health and notification backlog.",market);
+} catch (error) {
+  console.error("Web operations failed", {market, stage, timeout: error?.name === "TimeoutError"});
   failures++;
 }
 }
