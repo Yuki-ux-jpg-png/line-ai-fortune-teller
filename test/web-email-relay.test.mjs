@@ -15,7 +15,8 @@ test("email relay uses its fixed HTTPS destination and separate short-lived auth
     },
   );
   assert.equal(result.smtpVerified, 1);
-  assert.equal(call.url, emailDeliveryAudience);
+  assert.equal(call.url, "https://mental-nakama.vercel.app/api/member/notification-email");
+  assert.equal(emailDeliveryAudience, "https://ibasho-kokoro.vercel.app/api/member/notification-email");
   assert.equal(call.init.redirect, "error");
   assert.equal(
     call.init.headers.Authorization,
