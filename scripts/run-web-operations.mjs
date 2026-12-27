@@ -1,5 +1,6 @@
 // Short-lived, audience-bound GitHub identity. Never print tokens or provider responses.
 import { appendFile } from "node:fs/promises";
+import {readHealth} from "./read-health.mjs";
 const services = {jp:"https://line-fortune-bot-zs2z.onrender.com",tw:"https://line-fortune-bot-tw.onrender.com",kr:"https://line-fortune-bot-kr.onrender.com"};
 const mailAudience =
   "https://ibasho-kokoro.vercel.app/api/member/notification-email";
@@ -24,9 +25,12 @@ for (const [market, origin] of Object.entries(services)) {
   let stage = "health";
 try {
   if (market !== "jp") {
-    const health = await fetch(origin+"/health", {signal:AbortSignal.timeout(60000),redirect:"error"});
-    if (!health.ok) throw new Error("HEALTH_UNAVAILABLE");
-    const state = await health.json();
+    const health = await readHealth(origin+"/health");
+    if (!health.ok) {
+      console.error("Web health HTTP status",market,health.status);
+      throw new Error("HEALTH_UNAVAILABLE");
+    }
+    const state = health.health;
     if (state.webReady !== true) {
       console.log("Web operations rollout pending", market);
       continue;
