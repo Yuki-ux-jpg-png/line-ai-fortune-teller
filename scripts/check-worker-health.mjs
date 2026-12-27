@@ -1,8 +1,9 @@
+import {readHealth} from "./read-health.mjs";
 const base=process.env.APP_BASE_URL;
 if(!base)throw new Error('APP_BASE_URL is required');
 try {
- const r=await fetch(new URL('/health/worker',base),{signal:AbortSignal.timeout(60000),redirect:"error"});
- const health=await r.json();
+ const r=await readHealth(new URL('/health/worker',base));
+ const health=r.health??{};
  if(!r.ok||health.ok!==true) {
    const reason = ["worker_stale","queue_overdue","worker_health_unavailable"].includes(health.reason)
      ? health.reason : "unexpected_response";
